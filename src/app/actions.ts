@@ -15,7 +15,7 @@ const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
 
 async function fetchPageContent(url: string): Promise<string> {
     try {
-        const response = await fetch(url);
+        const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
         if (!response.ok) {
             console.warn(`Failed to fetch ${url}: ${response.statusText}`);
             return "";
@@ -28,82 +28,84 @@ async function fetchPageContent(url: string): Promise<string> {
     }
 }
 
-
-export async function crawlWebsite(url: string, onProgress: (progress: { text: string; percentage: number }) => void) {
-  try {
-    const validatedUrl = crawlSchema.parse({ url });
-
-    if (validatedUrl.url.endsWith('.xml')) {
-      onProgress({ text: "Fetching sitemap...", percentage: 0 });
-      const sitemapContent = await fetchPageContent(validatedUrl.url);
-      if (!sitemapContent) {
-        return { data: null, error: "Sitemap not found or is empty." };
-      }
-
-      const urlsToCrawl = extractUrlsFromSitemap(sitemapContent);
-      let aggregatedContent = "";
-      
-      onProgress({ text: `Found ${urlsToCrawl.length} URLs. Starting crawl...`, percentage: 5 });
-
-      for (let i = 0; i < urlsToCrawl.length; i++) {
-        const pageUrl = urlsToCrawl[i];
-        const percentage = 5 + Math.round(((i + 1) / urlsToCrawl.length) * 90);
-        onProgress({ text: `Crawling: ${pageUrl}`, percentage });
-        
-        const pageContent = await fetchPageContent(pageUrl);
-
-        if (pageContent) {
-            const { refinedText } = await refineCrawledText({ text: pageContent });
-            aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
-        }
-      }
-
-      onProgress({ text: "Finalizing...", percentage: 98 });
-      
-      if(!aggregatedContent) {
-        return {
-          data: null,
-          error: "Could not extract any content from the sitemap's URLs.",
-        }
-      }
-
-      onProgress({ text: "Done!", percentage: 100 });
-      return {
-        data: {
-          text: aggregatedContent.trim(),
-          urls: urlsToCrawl,
-        },
-        error: null,
+export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Array>> {
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder();
+      const pushProgress = (progress: {type: 'progress' | 'result' | 'error', [key: string]: any}) => {
+          controller.enqueue(encoder.encode(JSON.stringify(progress) + '\n'));
       };
 
-    } else {
-        onProgress({ text: `Crawling: ${validatedUrl.url}`, percentage: 10 });
-        const rawText = await fetchPageContent(validatedUrl.url);
+      try {
+        const validatedUrl = crawlSchema.parse({ url });
 
-        if (!rawText) {
-             return { data: null, error: "Could not find content for the specified URL." };
+        if (validatedUrl.url.endsWith('.xml')) {
+          pushProgress({ type: 'progress', text: "Fetching sitemap...", percentage: 0 });
+          const sitemapContent = await fetchPageContent(validatedUrl.url);
+          if (!sitemapContent) {
+            pushProgress({ type: 'error', error: "Sitemap not found or is empty." });
+            controller.close();
+            return;
+          }
+
+          const urlsToCrawl = extractUrlsFromSitemap(sitemapContent);
+          let aggregatedContent = "";
+          
+          pushProgress({ type: 'progress', text: `Found ${urlsToCrawl.length} URLs. Starting crawl...`, percentage: 5 });
+
+          for (let i = 0; i < urlsToCrawl.length; i++) {
+            const pageUrl = urlsToCrawl[i];
+            const percentage = 5 + Math.round(((i + 1) / urlsToCrawl.length) * 90);
+            pushProgress({ type: 'progress', text: `Crawling: ${pageUrl}`, percentage });
+            
+            const pageContent = await fetchPageContent(pageUrl);
+
+            if (pageContent) {
+                const { refinedText } = await refineCrawledText({ text: pageContent });
+                aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
+            }
+          }
+
+          pushProgress({ type: 'progress', text: "Finalizing...", percentage: 98 });
+          
+          if(!aggregatedContent) {
+            pushProgress({ type: 'error', error: "Could not extract any content from the sitemap's URLs." });
+            controller.close();
+            return;
+          }
+
+          pushProgress({ type: 'result', data: { text: aggregatedContent.trim(), urls: urlsToCrawl } });
+          pushProgress({ type: 'progress', text: "Done!", percentage: 100 });
+
+        } else {
+            pushProgress({ type: 'progress', text: `Crawling: ${validatedUrl.url}`, percentage: 10 });
+            const rawText = await fetchPageContent(validatedUrl.url);
+
+            if (!rawText) {
+                 pushProgress({ type: 'error', error: "Could not find content for the specified URL." });
+                 controller.close();
+                 return;
+            }
+            
+            pushProgress({ type: 'progress', text: "Refining content...", percentage: 60 });
+            const { refinedText } = await refineCrawledText({ text: rawText });
+
+            pushProgress({ type: 'result', data: { text: refinedText, urls: [validatedUrl.url] } });
+            pushProgress({ type: 'progress', text: "Done!", percentage: 100 });
         }
-        
-        onProgress({ text: "Refining content...", percentage: 60 });
-        const { refinedText } = await refineCrawledText({ text: rawText });
 
-        onProgress({ text: "Done!", percentage: 100 });
-        return {
-            data: {
-                text: refinedText,
-                urls: [validatedUrl.url],
-            },
-            error: null,
-        };
+      } catch (error) {
+        if (error instanceof z.ZodError) {
+          pushProgress({ type: 'error', error: error.errors[0].message });
+        } else {
+            const errorMessage = error instanceof Error ? error.message : "Failed to reap the website. The server encountered an issue.";
+            pushProgress({ type: 'error', error: errorMessage });
+        }
+      } finally {
+        controller.close();
+      }
     }
+  });
 
-  } catch (error) {
-    onProgress({ text: "Error!", percentage: 100 });
-    if (error instanceof z.ZodError) {
-      return { data: null, error: error.errors[0].message };
-    }
-    console.error("Crawl error:", error);
-    const errorMessage = error instanceof Error ? error.message : "Failed to reap the website. The server encountered an issue.";
-    return { data: null, error: errorMessage };
-  }
+  return stream;
 }

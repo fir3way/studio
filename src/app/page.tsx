@@ -59,71 +59,90 @@ export default function Home() {
     setResult(null);
     setCurrentUrl(url);
 
-    const onProgress = (progressData: { text: string; percentage: number }) => {
-      setProgress(progressData.percentage);
-      setProgressText(progressData.text);
-      if (progressData.text.startsWith("Crawling:")) {
-         setCrawledPages(prev => prev + 1);
-      }
-    };
-    
     try {
-      // The AbortController is a web API, but we're in a client component,
-      // and we're not passing the signal to the server action, so this is fine.
-      const abortController = new AbortController();
-      const timeoutId = setTimeout(() => {
-        abortController.abort();
-      }, 300000); // 5 minute timeout
+        const stream = await crawlWebsite(url);
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+        let aggregatedContent = "";
+        let crawledUrls: string[] = [];
 
-      // We can't pass the AbortSignal directly to server actions yet.
-      // The action itself would need to handle timeouts.
-      // This is a client-side safeguard.
-      const crawlResult = await crawlWebsite(url, onProgress);
-      clearTimeout(timeoutId);
-      
-      setProgress(100);
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            
+            const chunk = decoder.decode(value, { stream: true });
+            const lines = chunk.split('\n').filter(line => line.trim() !== '');
 
-      if (crawlResult.error) {
-        throw new Error(crawlResult.error);
-      }
+            for (const line of lines) {
+                try {
+                    const progressData = JSON.parse(line);
+                    if(progressData.type === 'progress') {
+                        setProgress(progressData.percentage);
+                        setProgressText(progressData.text);
+                        if (progressData.text.startsWith("Crawling:")) {
+                            setCrawledPages(prev => prev + 1);
+                        }
+                    } else if (progressData.type === 'result') {
+                        aggregatedContent = progressData.data.text;
+                        crawledUrls = progressData.data.urls;
+                    } else if (progressData.type === 'error') {
+                        throw new Error(progressData.error);
+                    }
+                } catch (e) {
+                    console.warn("Could not parse progress chunk", line);
+                }
+            }
+        }
 
-      if (crawlResult.data) {
-        setResult(crawlResult.data);
-        setCrawledPages(crawlResult.data.urls.length);
-        const newHistoryItem: CrawlHistoryItem = {
-          id: new Date().toISOString(),
-          url,
-          date: new Date().toLocaleString(),
-          status: "Completed",
+        const crawlResult = { 
+            data: { text: aggregatedContent, urls: crawledUrls }, 
+            error: null 
         };
-        setHistory((h) => [newHistoryItem, ...h]);
-        toast({
-          title: "Crawl Completed",
-          description: `Successfully reaped ${url}.`,
-        });
-      } else {
-        throw new Error("No data returned from crawl.");
-      }
+
+        setProgress(100);
+
+        if (crawlResult.error) {
+            throw new Error(crawlResult.error);
+        }
+
+        if (crawlResult.data && crawlResult.data.text) {
+            setResult(crawlResult.data);
+            setCrawledPages(crawlResult.data.urls.length);
+            const newHistoryItem: CrawlHistoryItem = {
+            id: new Date().toISOString(),
+            url,
+            date: new Date().toLocaleString(),
+            status: "Completed",
+            };
+            setHistory((h) => [newHistoryItem, ...h]);
+            toast({
+            title: "Crawl Completed",
+            description: `Successfully reaped ${url}.`,
+            });
+        } else {
+            throw new Error("No data returned from crawl or content was empty.");
+        }
 
     } catch (error) {
-      setProgress(100);
-      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-      toast({
-        variant: "destructive",
-        title: "Crawl Failed",
-        description: errorMessage,
-      });
-      const newHistoryItem: CrawlHistoryItem = {
-        id: new Date().toISOString(),
-        url,
-        date: new Date().toLocaleString(),
-        status: "Failed",
-      };
-      setHistory((h) => [newHistoryItem, ...h]);
+        setProgress(100);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+        toast({
+            variant: "destructive",
+            title: "Crawl Failed",
+            description: errorMessage,
+        });
+        const newHistoryItem: CrawlHistoryItem = {
+            id: new Date().toISOString(),
+            url,
+            date: new Date().toLocaleString(),
+            status: "Failed",
+        };
+        setHistory((h) => [newHistoryItem, ...h]);
     } finally {
-      setIsCrawling(false);
+        setIsCrawling(false);
     }
-  };
+};
+
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
