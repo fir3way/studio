@@ -29,7 +29,7 @@ export default function UrlForm({ onCrawl, isCrawling }: UrlFormProps) {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      url: "https://example.com",
+      url: "https://moreplatesmoredates.com/post-sitemap.xml",
     },
   });
 
@@ -41,7 +41,7 @@ export default function UrlForm({ onCrawl, isCrawling }: UrlFormProps) {
     <Card>
       <CardHeader>
         <CardTitle className="font-headline">Start Reaping</CardTitle>
-        <CardDescription>Enter a website URL to begin the crawling and extraction process.</CardDescription>
+        <CardDescription>Enter a website URL or sitemap.xml to begin the crawling and extraction process.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -53,7 +53,7 @@ export default function UrlForm({ onCrawl, isCrawling }: UrlFormProps) {
                 <FormItem className="w-full">
                   <FormLabel className="sr-only">Website URL</FormLabel>
                   <FormControl>
-                    <Input placeholder="https://example.com" {...field} disabled={isCrawling} />
+                    <Input placeholder="https://example.com/sitemap.xml" {...field} disabled={isCrawling} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

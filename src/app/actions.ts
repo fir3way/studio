@@ -7,10 +7,26 @@ const crawlSchema = z.object({
   url: z.string().url({ message: "Please enter a valid URL." }),
 });
 
+const MOCK_SITEMAP_DB: { [key: string]: string } = {
+  "https://moreplatesmoredates.com/post-sitemap.xml": `
+    <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      <url>
+        <loc>https://moreplatesmoredates.com/first-post/</loc>
+      </url>
+      <url>
+        <loc>https://moreplatesmoredates.com/second-post/</loc>
+      </url>
+      <url>
+        <loc>https://moreplatesmoredates.com/third-post/</loc>
+      </url>
+    </urlset>
+  `,
+};
+
 const MOCK_PAGES_DB: { [key: string]: { content: string; urls: string[] } } = {
-  "https://example.com": {
+  "https://moreplatesmoredates.com/first-post/": {
     content: `
-# Welcome to Example.com!
+# Welcome to the First Post!
 This is the main page. It is a simple website.
 
 ## About Us
@@ -25,12 +41,12 @@ You can visit our [Blog](/blog).
   <p>Some footer content, navigation links, and a cookie disclaimer that should be removed.</p>
 </footer>
     `,
-    urls: ["https://example.com/blog"],
+    urls: [],
   },
-  "https://example.com/blog": {
+  "https://moreplatesmoredates.com/second-post/": {
     content: `
-# Blog
-Welcome to our blog.
+# Second Post
+Welcome to our second post.
 
 <nav>
   <ul>
@@ -39,45 +55,92 @@ Welcome to our blog.
   </ul>
 </nav>
 
-## Post 1: The First Post
-This is the content of our first blog post.
+## Content of Post 2
+This is the content of our second blog post.
 It talks about many interesting things.
+    `,
+    urls: [],
+  },
+    "https://moreplatesmoredates.com/third-post/": {
+    content: `
+# Third and Final Post
+This is the last post in our mock database.
 
-## Post 2: Another Post
-This post is also very insightful.
+## The End
+Thank you for reading.
     `,
     urls: [],
   },
 };
 
+// A simple regex to extract URLs from the mock sitemap
+const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
+    const urlRegex = /<loc>(.*?)<\/loc>/g;
+    const matches = sitemapContent.match(urlRegex) || [];
+    return matches.map(match => match.replace(/<\/?loc>/g, ''));
+}
+
+
 export async function crawlWebsite(url: string) {
   try {
     const validatedUrl = crawlSchema.parse({ url });
-    const normalizedUrl = new URL(validatedUrl.url).origin;
 
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    
-    const mainPage = MOCK_PAGES_DB[normalizedUrl] || MOCK_PAGES_DB["https://example.com"];
-    const subPageKey = `${normalizedUrl}/blog`;
-    const subPage = MOCK_PAGES_DB[subPageKey] || MOCK_PAGES_DB["https://example.com/blog"];
+    // Check if the URL is a sitemap
+    if (validatedUrl.url.endsWith('.xml')) {
+      // Simulate fetching sitemap
+      const sitemapContent = MOCK_SITEMAP_DB[validatedUrl.url];
+      if (!sitemapContent) {
+        throw new Error("Sitemap not found in mock database.");
+      }
 
-    const rawText = mainPage.content + "\n\n---\n\n" + subPage.content;
-    const allUrls = [...mainPage.urls];
+      const urlsToCrawl = extractUrlsFromSitemap(sitemapContent);
+      let aggregatedContent = "";
+      
+      // Simulate crawling each URL from the sitemap
+      for (const pageUrl of urlsToCrawl) {
+        await new Promise((resolve) => setTimeout(resolve, 500)); // Simulate network delay
+        const pageData = MOCK_PAGES_DB[pageUrl];
+        if (pageData) {
+          aggregatedContent += pageData.content + "\n\n---\n\n";
+        }
+      }
 
-    const { refinedText } = await refineCrawledText({ text: rawText });
+      const { refinedText } = await refineCrawledText({ text: aggregatedContent });
 
-    return {
-      data: {
-        text: refinedText,
-        urls: allUrls,
-      },
-      error: null,
-    };
+      return {
+        data: {
+          text: refinedText,
+          urls: urlsToCrawl,
+        },
+        error: null,
+      };
+
+    } else {
+        // Fallback to original logic for non-sitemap URLs
+        const normalizedUrl = new URL(validatedUrl.url).origin;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        
+        const mainPage = MOCK_PAGES_DB[normalizedUrl] || Object.values(MOCK_PAGES_DB)[0];
+        const rawText = mainPage.content;
+        const allUrls = [...mainPage.urls];
+
+        const { refinedText } = await refineCrawledText({ text: rawText });
+
+        return {
+        data: {
+            text: refinedText,
+            urls: allUrls,
+        },
+        error: null,
+        };
+    }
+
   } catch (error) {
     if (error instanceof z.ZodError) {
       return { data: null, error: error.errors[0].message };
     }
     console.error("Crawl error:", error);
-    return { data: null, error: "Failed to reap the website. The server encountered an issue." };
+    const errorMessage = error instanceof Error ? error.message : "Failed to reap the website. The server encountered an issue.";
+    return { data: null, error: errorMessage };
   }
 }
