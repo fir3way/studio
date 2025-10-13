@@ -20,6 +20,7 @@ async function fetchPageContent(url: string): Promise<string> {
             console.warn(`Failed to fetch ${url}: ${response.statusText}`);
             return "";
         }
+        // This must be awaited
         const text = await response.text();
         return text;
     } catch (error) {
@@ -61,8 +62,12 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
             const pageContent = await fetchPageContent(pageUrl);
 
             if (pageContent) {
-                const { refinedText } = await refineCrawledText({ text: pageContent });
-                aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
+                try {
+                    const { refinedText } = await refineCrawledText({ text: pageContent });
+                    aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
+                } catch (refineError) {
+                    console.warn(`Could not refine content for ${pageUrl}:`, refineError);
+                }
             }
           }
 
