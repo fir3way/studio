@@ -17,15 +17,21 @@ const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
         return matches.map(match => match.replace(/<\/?loc>/g, ''));
     } else {
         // Handle plain text format by splitting by lines and finding URLs
-        return trimmedContent
-            .split('\n')
-            .map(line => line.trim())
+        const lines = trimmedContent.split('\n');
+        const urls = lines
             .map(line => {
-                // Find the first occurrence of a URL in the line
-                const urlMatch = line.match(/https?:\/\/[^\s]+/);
+                const urlMatch = line.trim().match(/^(https?:\/\/[^\s]+)/);
                 return urlMatch ? urlMatch[0] : null;
             })
             .filter((url): url is string => !!url);
+        // This will now correctly parse the text format provided by the user
+        if (urls.length > 0) return urls;
+
+        // Fallback for more general URL finding in text
+        return trimmedContent
+            .split(/[\s,]+/)
+            .map(part => part.trim())
+            .filter(part => part.startsWith('http'))
     }
 }
 
@@ -67,7 +73,7 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
 
           const urlsToCrawl = extractUrlsFromSitemap(sitemapContent);
           if (urlsToCrawl.length === 0) {
-            pushProgress({ type: 'error', error: "No URLs found in the sitemap." });
+            pushProgress({ type: 'error', error: "No URLs found in the sitemap. The format might be unsupported." });
             controller.close();
             return;
           }
@@ -89,7 +95,11 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
                     aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
                 } catch (refineError) {
                     console.warn(`Could not refine content for ${pageUrl}:`, refineError);
+                    // Still add raw content if refinement fails
+                    aggregatedContent += `\n\n--- Raw content from ${pageUrl} (refinement failed) ---\n\n${pageContent}`;
                 }
+            } else {
+                 console.warn(`No content fetched for ${pageUrl}`);
             }
           }
 
