@@ -32,7 +32,7 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
                 <CardTitle className="font-headline">Extracted Content</CardTitle>
                 <CardDescription>The refined text from the harvested website.</CardDescription>
             </div>
-            <Button onClick={handleDownload} variant="outline">
+            <Button onClick={handleDownload}>
                 <Download className="mr-2 h-4 w-4" />
                 Download .txt
             </Button>
