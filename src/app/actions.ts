@@ -8,19 +8,24 @@ const crawlSchema = z.object({
 });
 
 const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
-    // Check if the content is XML
-    if (sitemapContent.trim().startsWith('<')) {
+    const trimmedContent = sitemapContent.trim();
+    
+    // Check if the content is likely XML
+    if (trimmedContent.startsWith('<?xml') || trimmedContent.startsWith('<urlset') || trimmedContent.startsWith('<sitemapindex')) {
         const urlRegex = /<loc>(.*?)<\/loc>/g;
-        const matches = sitemapContent.match(urlRegex) || [];
+        const matches = trimmedContent.match(urlRegex) || [];
         return matches.map(match => match.replace(/<\/?loc>/g, ''));
     } else {
-        // Handle plain text format
-        return sitemapContent
+        // Handle plain text format by splitting by lines and finding URLs
+        return trimmedContent
             .split('\n')
             .map(line => line.trim())
-            .filter(line => line.startsWith('https://'))
-            .map(line => line.split(/\s+/)[0])
-            .filter(Boolean);
+            .map(line => {
+                // Find the first occurrence of a URL in the line
+                const urlMatch = line.match(/https?:\/\/[^\s]+/);
+                return urlMatch ? urlMatch[0] : null;
+            })
+            .filter((url): url is string => !!url);
     }
 }
 
