@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { refineCrawledText } from "@/ai/flows/refine-crawled-text";
+import * as cheerio from 'cheerio';
 
 const crawlSchema = z.object({
   url: z.string().url({ message: "Please enter a valid URL." }),
@@ -10,13 +10,11 @@ const crawlSchema = z.object({
 const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
     const trimmedContent = sitemapContent.trim();
     
-    // Check if the content is likely XML
     if (trimmedContent.startsWith('<?xml') || trimmedContent.startsWith('<urlset') || trimmedContent.startsWith('<sitemapindex')) {
         const urlRegex = /<loc>(.*?)<\/loc>/g;
         const matches = trimmedContent.match(urlRegex) || [];
         return matches.map(match => match.replace(/<\/?loc>/g, ''));
     } else {
-        // Fallback for plain text format by splitting by lines and finding URLs
         const lines = trimmedContent.split('\n');
         const urls = lines
             .map(line => {
@@ -27,18 +25,128 @@ const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
         
         if (urls.length > 0) return urls;
 
-        // General fallback for any other text format
         return trimmedContent
             .split(/[\s,]+/)
             .map(part => part.trim())
-            .filter(part => part.startsWith('http'))
+            .filter(part => part.startsWith('http'));
     }
+}
+
+const cleanHtmlAndExtractText = (html: string): string => {
+    const $ = cheerio.load(html);
+
+    const REMOVABLE = [
+        "script", "style", "noscript", "iframe", "template",
+        "header", "nav", "footer", "aside", "form", "button",
+        ".sidebar", ".widget", ".breadcrumbs", ".share", ".social", ".newsletter", ".related-posts", ".comments", "#comments"
+    ];
+
+    REMOVABLE.forEach(selector => $(selector).remove());
+    
+    $('body').find('*').each((i, el) => {
+      if (el.type === 'comment') {
+        $(el).remove();
+      }
+    });
+
+    const TITLE_SELECTORS = [
+        'meta[property="og:title"]',
+        "h1.entry-title",
+        "h1.post-title",
+        "article h1",
+        "h1",
+        "title",
+    ];
+
+    let title = "Sem título";
+    for (const sel of TITLE_SELECTORS) {
+        const el = $(sel).first();
+        if (el.length) {
+            let foundTitle;
+            if (el.is('meta')) {
+                foundTitle = el.attr('content');
+            } else {
+                foundTitle = el.text();
+            }
+            if (foundTitle && foundTitle.trim()) {
+                title = foundTitle.trim();
+                break;
+            }
+        }
+    }
+
+    const CONTENT_CANDIDATE_SELECTORS = [
+        "article", ".entry-content", ".post-content", ".single-post .content",
+        "main article", "main .entry-content", "main .post-content",
+        "#content article", "#primary article", ".ast-single-post .entry-content",
+    ];
+
+    let contentNode: cheerio.Cheerio | null = null;
+    for (const sel of CONTENT_CANDIDATE_SELECTORS) {
+        const el = $(sel).first();
+        if (el.length && el.text().trim().length > 200) {
+            contentNode = el;
+            break;
+        }
+    }
+
+    if (!contentNode) {
+        const candidates: { score: number; el: cheerio.Element }[] = [];
+        $('body').find('*').each((i, el) => {
+            if (['html', 'body', 'head'].includes(el.tagName)) return;
+            const pCount = $(el).find('p').length;
+            const textLen = $(el).text().trim().length;
+            const score = pCount * 50 + textLen;
+            if (pCount >= 2 && textLen > 200) {
+                candidates.push({ score, el });
+            }
+        });
+
+        if (candidates.length > 0) {
+            candidates.sort((a, b) => b.score - a.score);
+            contentNode = $(candidates[0].el);
+        }
+    }
+    
+    if(!contentNode) {
+        const paragraphs = $('p');
+        if (paragraphs.length) {
+            const wrapper = $('<div></div>');
+            paragraphs.each((i, p) => {
+                wrapper.append($(p));
+            });
+            contentNode = wrapper;
+        }
+    }
+    
+    let contentText = "";
+    if (contentNode) {
+        const parts: string[] = [];
+        contentNode.find('h2, h3, h4, h5, h6, p, li, blockquote, pre').each((i, el) => {
+            const tag = $(el);
+            const text = tag.text().trim();
+            if (!text) return;
+
+            if (tag.is('blockquote')) {
+                parts.push("> " + text);
+            } else if (tag.is('li')) {
+                parts.push("- " + text);
+            } else {
+                parts.push(text);
+            }
+        });
+        contentText = parts.join('\n\n');
+    }
+
+    let result = `# ${title}\n\n${contentText}`;
+    result = result.replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ').trim();
+    return result;
 }
 
 
 async function fetchPageContent(url: string): Promise<string> {
     try {
-        const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' } });
         if (!response.ok) {
             console.warn(`Failed to fetch ${url}: ${response.statusText}`);
             return "";
@@ -99,14 +207,16 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
             const pageContent = await fetchPageContent(pageUrl);
 
             if (pageContent) {
-                pushEvent({ type: 'log', message: `Content fetched for ${pageUrl}. Refining...` });
+                pushEvent({ type: 'log', message: `Content fetched for ${pageUrl}. Cleaning...` });
                 try {
-                    const { refinedText } = await refineCrawledText({ text: pageContent });
-                    aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
-                    pushEvent({ type: 'log', message: `Successfully refined and aggregated content from ${pageUrl}` });
-                } catch (refineError) {
-                    pushEvent({ type: 'log', message: `Warning: Could not refine content for ${pageUrl}. Using raw content. Error: ${refineError instanceof Error ? refineError.message : 'Unknown'}` });
-                    aggregatedContent += `\n\n--- Raw content from ${pageUrl} (refinement failed) ---\n\n${pageContent}`;
+                    const cleanedText = cleanHtmlAndExtractText(pageContent);
+                    aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${cleanedText}`;
+                    pushEvent({ type: 'log', message: `Successfully cleaned and aggregated content from ${pageUrl}` });
+                } catch (cleanError) {
+                    pushEvent({ type: 'log', message: `Warning: Could not clean content for ${pageUrl}. Using raw content. Error: ${cleanError instanceof Error ? cleanError.message : 'Unknown'}` });
+                    // Fallback to basic text extraction if cheerio fails
+                    const basicText = pageContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                    aggregatedContent += `\n\n--- Raw content from ${pageUrl} (cleaning failed) ---\n\n${basicText}`;
                 }
             } else {
                  pushEvent({ type: 'log', message: `Warning: No content fetched for ${pageUrl}. Skipping.` });
@@ -136,11 +246,11 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
                  return;
             }
             
-            pushEvent({ type: 'progress', text: "Refining content...", percentage: 60 });
-             pushEvent({ type: 'log', message: 'Content fetched. Refining...' });
-            const { refinedText } = await refineCrawledText({ text: rawText });
+            pushEvent({ type: 'progress', text: "Cleaning content...", percentage: 60 });
+            pushEvent({ type: 'log', message: 'Content fetched. Cleaning...' });
+            const cleanedText = cleanHtmlAndExtractText(rawText);
 
-            pushEvent({ type: 'result', data: { text: refinedText, urls: [validatedUrl.url] } });
+            pushEvent({ type: 'result', data: { text: cleanedText, urls: [validatedUrl.url] } });
             pushEvent({ type: 'progress', text: "Done!", percentage: 100 });
             pushEvent({ type: 'log', message: 'Crawl completed successfully.' });
         }
