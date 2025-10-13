@@ -80,45 +80,46 @@ export default function Home() {
       }
     }, interval);
 
-    setTimeout(async () => {
+    try {
+      const crawlResult = await crawlWebsite(url);
+      
       clearInterval(progressInterval);
       setProgress(100);
-      
-      try {
-        const crawlResult = await crawlWebsite(url);
-        if (crawlResult.error) {
-          throw new Error(crawlResult.error);
-        }
-        setResult(crawlResult.data);
-        const newHistoryItem: CrawlHistoryItem = {
-          id: new Date().toISOString(),
-          url,
-          date: new Date().toLocaleString(),
-          status: "Completed",
-        };
-        setHistory((h) => [newHistoryItem, ...h]);
-        toast({
-          title: "Crawl Completed",
-          description: `Successfully reaped ${url}.`,
-        });
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        toast({
-          variant: "destructive",
-          title: "Crawl Failed",
-          description: errorMessage,
-        });
-        const newHistoryItem: CrawlHistoryItem = {
-          id: new Date().toISOString(),
-          url,
-          date: new Date().toLocaleString(),
-          status: "Failed",
-        };
-        setHistory((h) => [newHistoryItem, ...h]);
-      } finally {
-        setIsCrawling(false);
+
+      if (crawlResult.error) {
+        throw new Error(crawlResult.error);
       }
-    }, duration);
+      setResult(crawlResult.data);
+      const newHistoryItem: CrawlHistoryItem = {
+        id: new Date().toISOString(),
+        url,
+        date: new Date().toLocaleString(),
+        status: "Completed",
+      };
+      setHistory((h) => [newHistoryItem, ...h]);
+      toast({
+        title: "Crawl Completed",
+        description: `Successfully reaped ${url}.`,
+      });
+    } catch (error) {
+      clearInterval(progressInterval);
+      setProgress(100);
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+      toast({
+        variant: "destructive",
+        title: "Crawl Failed",
+        description: errorMessage,
+      });
+      const newHistoryItem: CrawlHistoryItem = {
+        id: new Date().toISOString(),
+        url,
+        date: new Date().toLocaleString(),
+        status: "Failed",
+      };
+      setHistory((h) => [newHistoryItem, ...h]);
+    } finally {
+      setIsCrawling(false);
+    }
   };
 
   return (
