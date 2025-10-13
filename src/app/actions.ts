@@ -67,6 +67,8 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
                     aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
                 } catch (refineError) {
                     console.warn(`Could not refine content for ${pageUrl}:`, refineError);
+                    // If refining fails, we can decide to add raw content or nothing.
+                    // For now, let's skip it to avoid polluting results.
                 }
             }
           }
