@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import AppHeader from "@/components/app/header";
 import UrlForm from "@/components/app/url-form";
 import ProgressTracker from "@/components/app/progress-tracker";
@@ -8,6 +8,7 @@ import ResultsDisplay from "@/components/app/results-display";
 import HistoryPanel from "@/components/app/history-panel";
 import { crawlWebsite } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
+import LogPanel from "@/components/app/log-panel";
 
 export type CrawlResult = {
   text: string;
@@ -38,6 +39,7 @@ export default function Home() {
   const [result, setResult] = useState<CrawlResult | null>(null);
   const [history, setHistory] = useState<CrawlHistoryItem[]>([]);
   const [currentUrl, setCurrentUrl] = useState("");
+  const [logMessages, setLogMessages] = useState<string[]>([]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -58,6 +60,7 @@ export default function Home() {
     setErrors([]);
     setResult(null);
     setCurrentUrl(url);
+    setLogMessages([]);
 
     try {
         const stream = await crawlWebsite(url);
@@ -76,7 +79,10 @@ export default function Home() {
             for (const line of lines) {
                 try {
                     const progressData = JSON.parse(line);
-                    if(progressData.type === 'progress') {
+
+                    if (progressData.type === 'log') {
+                        setLogMessages(prev => [...prev, progressData.message]);
+                    } else if(progressData.type === 'progress') {
                         setProgress(progressData.percentage);
                         setProgressText(progressData.text);
                         if (progressData.text.startsWith("Crawling:")) {
@@ -89,7 +95,7 @@ export default function Home() {
                         throw new Error(progressData.error);
                     }
                 } catch (e) {
-                    console.warn("Could not parse progress chunk", line);
+                    setLogMessages(prev => [...prev, `Warning: Could not parse progress chunk: ${line}`]);
                 }
             }
         }
@@ -120,12 +126,15 @@ export default function Home() {
             description: `Successfully reaped ${url}.`,
             });
         } else {
-            throw new Error("No data returned from crawl or content was empty.");
+             const finalMessage = "No data returned from crawl. The website might be blocking scrapers or the sitemap could be empty.";
+             setLogMessages(prev => [...prev, `Error: ${finalMessage}`]);
+             throw new Error(finalMessage);
         }
 
     } catch (error) {
         setProgress(100);
         const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+        setLogMessages(prev => [...prev, `Fatal Error: ${errorMessage}`]);
         toast({
             variant: "destructive",
             title: "Crawl Failed",
@@ -152,14 +161,17 @@ export default function Home() {
           <div className="lg:col-span-2 space-y-8">
             <UrlForm onCrawl={handleCrawl} isCrawling={isCrawling} />
             {(isCrawling || result) && (
-              <ProgressTracker
-                progress={progress}
-                progressText={progressText}
-                elapsedTime={elapsedTime}
-                crawledPages={crawledPages}
-                errors={errors}
-                isCrawling={isCrawling}
-              />
+              <>
+                <ProgressTracker
+                  progress={progress}
+                  progressText={progressText}
+                  elapsedTime={elapsedTime}
+                  crawledPages={crawledPages}
+                  errors={errors}
+                  isCrawling={isCrawling}
+                />
+                <LogPanel logMessages={logMessages} />
+              </>
             )}
             {result && <ResultsDisplay result={result} />}
           </div>
