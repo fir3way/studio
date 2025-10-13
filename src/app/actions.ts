@@ -8,9 +8,20 @@ const crawlSchema = z.object({
 });
 
 const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
-    const urlRegex = /<loc>(.*?)<\/loc>/g;
-    const matches = sitemapContent.match(urlRegex) || [];
-    return matches.map(match => match.replace(/<\/?loc>/g, ''));
+    // Check if the content is XML
+    if (sitemapContent.trim().startsWith('<')) {
+        const urlRegex = /<loc>(.*?)<\/loc>/g;
+        const matches = sitemapContent.match(urlRegex) || [];
+        return matches.map(match => match.replace(/<\/?loc>/g, ''));
+    } else {
+        // Handle plain text format
+        return sitemapContent
+            .split('\n')
+            .map(line => line.trim())
+            .filter(line => line.startsWith('https://'))
+            .map(line => line.split(/\s+/)[0])
+            .filter(Boolean);
+    }
 }
 
 async function fetchPageContent(url: string): Promise<string> {
@@ -50,6 +61,12 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
           }
 
           const urlsToCrawl = extractUrlsFromSitemap(sitemapContent);
+          if (urlsToCrawl.length === 0) {
+            pushProgress({ type: 'error', error: "No URLs found in the sitemap." });
+            controller.close();
+            return;
+          }
+
           let aggregatedContent = "";
           
           pushProgress({ type: 'progress', text: `Found ${urlsToCrawl.length} URLs. Starting crawl...`, percentage: 5 });
@@ -67,8 +84,6 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
                     aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${refinedText}`;
                 } catch (refineError) {
                     console.warn(`Could not refine content for ${pageUrl}:`, refineError);
-                    // If refining fails, we can decide to add raw content or nothing.
-                    // For now, let's skip it to avoid polluting results.
                 }
             }
           }
