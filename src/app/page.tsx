@@ -57,8 +57,8 @@ export default function Home() {
     setResult(null);
     setCurrentUrl(url);
 
-    const totalPages = Math.floor(Math.random() * 100) + 50;
-    const duration = 5000;
+    const totalPages = url.endsWith('.xml') ? 268 : (Math.floor(Math.random() * 100) + 50);
+    const duration = url.endsWith('.xml') ? 268 * 50 : 5000;
     const interval = duration / totalPages;
 
     const progressInterval = setInterval(() => {
@@ -89,7 +89,9 @@ export default function Home() {
       if (crawlResult.error) {
         throw new Error(crawlResult.error);
       }
-      setResult(crawlResult.data);
+      if (crawlResult.data) {
+        setResult(crawlResult.data);
+      }
       const newHistoryItem: CrawlHistoryItem = {
         id: new Date().toISOString(),
         url,
