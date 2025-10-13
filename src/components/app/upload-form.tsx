@@ -15,7 +15,7 @@ const formSchema = z.object({
     .any()
     .refine((files) => files?.length === 1, "File is required.")
     .refine((files) => files?.[0]?.type === "text/plain", "Only .txt files are accepted.")
-    .refine((files) => files?.[0]?.size <= 5 * 1024 * 1024, "Max file size is 5MB."),
+    .refine((files) => files?.[0]?.size <= 100 * 1024 * 1024, "Max file size is 100MB."),
 });
 
 type UploadFormProps = {
