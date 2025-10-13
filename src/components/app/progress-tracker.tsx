@@ -1,12 +1,13 @@
 import * as React from "react";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, FileSearch } from "lucide-react";
 import type { CrawlError } from "@/app/page";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 type ProgressTrackerProps = {
   progress: number;
+  progressText: string;
   elapsedTime: number;
   crawledPages: number;
   errors: CrawlError[];
@@ -27,6 +28,7 @@ const StatCard = ({ icon, label, value }: { icon: React.ElementType, label: stri
 
 export default function ProgressTracker({
   progress,
+  progressText,
   elapsedTime,
   crawledPages,
   errors,
@@ -49,7 +51,13 @@ export default function ProgressTracker({
       <CardContent className="space-y-6">
         <div>
           <Progress value={progress} className="w-full h-3" />
-          <p className="text-right text-sm text-muted-foreground mt-2">{Math.round(progress)}% complete</p>
+          <div className="flex justify-between items-center mt-2">
+            <div className="text-sm text-muted-foreground flex items-center gap-2">
+              <FileSearch className="h-4 w-4" />
+              <span className="truncate max-w-xs sm:max-w-md md:max-w-lg">{progressText}</span>
+            </div>
+            <p className="text-right text-sm font-semibold">{Math.round(progress)}%</p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

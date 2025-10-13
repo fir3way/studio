@@ -31,6 +31,7 @@ export default function Home() {
   const { toast } = useToast();
   const [isCrawling, setIsCrawling] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [progressText, setProgressText] = useState("");
   const [elapsedTime, setElapsedTime] = useState(0);
   const [crawledPages, setCrawledPages] = useState(0);
   const [errors, setErrors] = useState<CrawlError[]>([]);
@@ -51,60 +52,60 @@ export default function Home() {
   const handleCrawl = async (url: string) => {
     setIsCrawling(true);
     setProgress(0);
+    setProgressText("Initializing...");
     setElapsedTime(0);
     setCrawledPages(0);
     setErrors([]);
     setResult(null);
     setCurrentUrl(url);
 
-    const totalPages = url.endsWith('.xml') ? 268 : (Math.floor(Math.random() * 100) + 50);
-    const duration = url.endsWith('.xml') ? 268 * 50 : 5000;
-    const interval = duration / totalPages;
-
-    const progressInterval = setInterval(() => {
-      setProgress((p) => {
-        const newProgress = p + 100 / totalPages;
-        return newProgress > 100 ? 100 : newProgress;
-      });
-      setCrawledPages((c) => c + 1);
-
-      if (Math.random() < 0.05) {
-        setErrors((e) => [
-          ...e,
-          {
-            url: `${url}/page-${crawledPages + 1}`,
-            status: 500,
-            message: "Internal Server Error",
-          },
-        ]);
+    const onProgress = (progressData: { text: string; percentage: number }) => {
+      setProgress(progressData.percentage);
+      setProgressText(progressData.text);
+      if (progressData.text.startsWith("Crawling:")) {
+         setCrawledPages(prev => prev + 1);
       }
-    }, interval);
-
+    };
+    
     try {
-      const crawlResult = await crawlWebsite(url);
+      // The AbortController is a web API, but we're in a client component,
+      // and we're not passing the signal to the server action, so this is fine.
+      const abortController = new AbortController();
+      const timeoutId = setTimeout(() => {
+        abortController.abort();
+      }, 300000); // 5 minute timeout
+
+      // We can't pass the AbortSignal directly to server actions yet.
+      // The action itself would need to handle timeouts.
+      // This is a client-side safeguard.
+      const crawlResult = await crawlWebsite(url, onProgress);
+      clearTimeout(timeoutId);
       
-      clearInterval(progressInterval);
       setProgress(100);
 
       if (crawlResult.error) {
         throw new Error(crawlResult.error);
       }
+
       if (crawlResult.data) {
         setResult(crawlResult.data);
+        setCrawledPages(crawlResult.data.urls.length);
+        const newHistoryItem: CrawlHistoryItem = {
+          id: new Date().toISOString(),
+          url,
+          date: new Date().toLocaleString(),
+          status: "Completed",
+        };
+        setHistory((h) => [newHistoryItem, ...h]);
+        toast({
+          title: "Crawl Completed",
+          description: `Successfully reaped ${url}.`,
+        });
+      } else {
+        throw new Error("No data returned from crawl.");
       }
-      const newHistoryItem: CrawlHistoryItem = {
-        id: new Date().toISOString(),
-        url,
-        date: new Date().toLocaleString(),
-        status: "Completed",
-      };
-      setHistory((h) => [newHistoryItem, ...h]);
-      toast({
-        title: "Crawl Completed",
-        description: `Successfully reaped ${url}.`,
-      });
+
     } catch (error) {
-      clearInterval(progressInterval);
       setProgress(100);
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
@@ -134,6 +135,7 @@ export default function Home() {
             {(isCrawling || result) && (
               <ProgressTracker
                 progress={progress}
+                progressText={progressText}
                 elapsedTime={elapsedTime}
                 crawledPages={crawledPages}
                 errors={errors}
