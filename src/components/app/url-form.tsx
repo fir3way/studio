@@ -13,7 +13,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Loader2, Swords } from "lucide-react";
 
 const formSchema = z.object({
@@ -38,43 +37,35 @@ export default function UrlForm({ onCrawl, isCrawling }: UrlFormProps) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="font-headline">Start Reaping</CardTitle>
-        <CardDescription>Enter a website URL or sitemap.xml to begin the crawling and extraction process.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col md:flex-row items-start gap-4">
-            <FormField
-              control={form.control}
-              name="url"
-              render={({ field }) => (
-                <FormItem className="w-full">
-                  <FormLabel className="sr-only">Website URL</FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://example.com/sitemap.xml" {...field} disabled={isCrawling} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" disabled={isCrawling} className="w-full md:w-auto bg-primary hover:bg-primary/90 text-primary-foreground">
-              {isCrawling ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Reaping...
-                </>
-              ) : (
-                <>
-                  <Swords className="mr-2 h-4 w-4" />
-                  Reap Website
-                </>
-              )}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col md:flex-row items-start gap-4">
+        <FormField
+          control={form.control}
+          name="url"
+          render={({ field }) => (
+            <FormItem className="w-full">
+              <FormLabel className="sr-only">Website URL</FormLabel>
+              <FormControl>
+                <Input placeholder="https://example.com/sitemap.xml" {...field} disabled={isCrawling} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button type="submit" disabled={isCrawling} className="w-full md:w-auto bg-primary hover:bg-primary/90 text-primary-foreground">
+          {isCrawling ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Reaping...
+            </>
+          ) : (
+            <>
+              <Swords className="mr-2 h-4 w-4" />
+              Reap Website
+            </>
+          )}
+        </Button>
+      </form>
+    </Form>
   );
 }

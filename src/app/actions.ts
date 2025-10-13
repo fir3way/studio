@@ -7,14 +7,23 @@ const crawlSchema = z.object({
   url: z.string().url({ message: "Please enter a valid URL." }),
 });
 
+export async function cleanHtmlContent(htmlContent: string): Promise<string> {
+    if (!htmlContent) {
+        throw new Error("HTML content is empty.");
+    }
+    return cleanHtmlAndExtractText(htmlContent);
+}
+
 const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
     const trimmedContent = sitemapContent.trim();
     
+    // Check if it's an XML sitemap
     if (trimmedContent.startsWith('<?xml') || trimmedContent.startsWith('<urlset') || trimmedContent.startsWith('<sitemapindex')) {
         const urlRegex = /<loc>(.*?)<\/loc>/g;
         const matches = trimmedContent.match(urlRegex) || [];
         return matches.map(match => match.replace(/<\/?loc>/g, ''));
     } else {
+        // Fallback for plain text sitemaps or lists of URLs
         const lines = trimmedContent.split('\n');
         const urls = lines
             .map(line => {
@@ -25,6 +34,7 @@ const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
         
         if (urls.length > 0) return urls;
 
+        // Final fallback for space or comma-separated URLs
         return trimmedContent
             .split(/[\s,]+/)
             .map(part => part.trim())
@@ -35,19 +45,25 @@ const extractUrlsFromSitemap = (sitemapContent: string): string[] => {
 const cleanHtmlAndExtractText = (html: string): string => {
     const $ = cheerio.load(html);
 
-    const REMOVABLE = [
+    // Seletores para elementos a serem removidos
+    const REMOVABLE_SELECTORS = [
         "script", "style", "noscript", "iframe", "template",
         "header", "nav", "footer", "aside", "form", "button",
         ".sidebar", ".widget", ".breadcrumbs", ".share", ".social", ".newsletter", ".related-posts", ".comments", "#comments"
     ];
 
-    REMOVABLE.forEach(selector => $(selector).remove());
+    REMOVABLE_SELECTORS.forEach(selector => $(selector).remove());
     
+    // Remove comentários HTML
     $('body').find('*').each((i, el) => {
-      if (el.type === 'comment') {
-        $(el).remove();
+      const commentNode = Array.from(el.childNodes).find(
+        (child) => child.type === 'comment'
+      );
+      if (commentNode) {
+        $(commentNode).remove();
       }
     });
+
 
     const TITLE_SELECTORS = [
         'meta[property="og:title"]',
@@ -90,10 +106,11 @@ const cleanHtmlAndExtractText = (html: string): string => {
         }
     }
 
+    // Heurística de fallback se nenhum candidato principal for encontrado
     if (!contentNode) {
         const candidates: { score: number; el: cheerio.Element }[] = [];
         $('body').find('*').each((i, el) => {
-            if (['html', 'body', 'head'].includes(el.tagName)) return;
+            if (['html', 'body', 'head', ...REMOVABLE_SELECTORS].includes(el.tagName)) return;
             const pCount = $(el).find('p').length;
             const textLen = $(el).text().trim().length;
             const score = pCount * 50 + textLen;
@@ -108,6 +125,7 @@ const cleanHtmlAndExtractText = (html: string): string => {
         }
     }
     
+    // Fallback final para juntar todos os parágrafos
     if(!contentNode) {
         const paragraphs = $('p');
         if (paragraphs.length) {
@@ -122,10 +140,11 @@ const cleanHtmlAndExtractText = (html: string): string => {
     let contentText = "";
     if (contentNode) {
         const parts: string[] = [];
+        // Seleciona uma variedade de tags de conteúdo
         contentNode.find('h2, h3, h4, h5, h6, p, li, blockquote, pre').each((i, el) => {
             const tag = $(el);
             const text = tag.text().trim();
-            if (!text) return;
+            if (!text) return; // Ignora tags vazias
 
             if (tag.is('blockquote')) {
                 parts.push("> " + text);
@@ -139,6 +158,7 @@ const cleanHtmlAndExtractText = (html: string): string => {
     }
 
     let result = `# ${title}\n\n${contentText}`;
+    // Limpa múltiplos espaços e quebras de linha
     result = result.replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ').trim();
     return result;
 }
@@ -187,7 +207,7 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
           const urlsToCrawl = extractUrlsFromSitemap(sitemapContent);
           
           if (urlsToCrawl.length === 0) {
-            pushEvent({ type: 'error', error: "No URLs found in the sitemap. The format might be unsupported." });
+            pushEvent({ type: 'error', error: "No URLs found in the sitemap. The format might be unsupported or the file is empty." });
             pushEvent({ type: 'log', message: "Error: No URLs could be extracted from the sitemap." });
             controller.close();
             return;
@@ -213,10 +233,7 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
                     aggregatedContent += `\n\n--- Content from ${pageUrl} ---\n\n${cleanedText}`;
                     pushEvent({ type: 'log', message: `Successfully cleaned and aggregated content from ${pageUrl}` });
                 } catch (cleanError) {
-                    pushEvent({ type: 'log', message: `Warning: Could not clean content for ${pageUrl}. Using raw content. Error: ${cleanError instanceof Error ? cleanError.message : 'Unknown'}` });
-                    // Fallback to basic text extraction if cheerio fails
-                    const basicText = pageContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-                    aggregatedContent += `\n\n--- Raw content from ${pageUrl} (cleaning failed) ---\n\n${basicText}`;
+                    pushEvent({ type: 'log', message: `Warning: Could not clean content for ${pageUrl}. Error: ${cleanError instanceof Error ? cleanError.message : 'Unknown cleaning error'}` });
                 }
             } else {
                  pushEvent({ type: 'log', message: `Warning: No content fetched for ${pageUrl}. Skipping.` });

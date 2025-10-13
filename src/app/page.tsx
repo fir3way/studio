@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import AppHeader from "@/components/app/header";
-import UrlForm from "@/components/app/url-form";
+import CrawlSection from "@/components/app/crawl-section";
 import ProgressTracker from "@/components/app/progress-tracker";
 import ResultsDisplay from "@/components/app/results-display";
 import HistoryPanel from "@/components/app/history-panel";
-import { crawlWebsite } from "@/app/actions";
+import { crawlWebsite, cleanHtmlContent } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 import LogPanel from "@/components/app/log-panel";
 
@@ -30,7 +30,7 @@ export type CrawlHistoryItem = {
 
 export default function Home() {
   const { toast } = useToast();
-  const [isCrawling, setIsCrawling] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [progressText, setProgressText] = useState("");
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -38,29 +38,74 @@ export default function Home() {
   const [errors, setErrors] = useState<CrawlError[]>([]);
   const [result, setResult] = useState<CrawlResult | null>(null);
   const [history, setHistory] = useState<CrawlHistoryItem[]>([]);
-  const [currentUrl, setCurrentUrl] = useState("");
   const [logMessages, setLogMessages] = useState<string[]>([]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    if (isCrawling) {
+    if (isProcessing) {
       timer = setInterval(() => {
         setElapsedTime((prev) => prev + 1);
       }, 1000);
     }
     return () => clearInterval(timer);
-  }, [isCrawling]);
+  }, [isProcessing]);
 
-  const handleCrawl = async (url: string) => {
-    setIsCrawling(true);
+  const resetState = () => {
+    setIsProcessing(true);
     setProgress(0);
     setProgressText("Initializing...");
     setElapsedTime(0);
     setCrawledPages(0);
     setErrors([]);
     setResult(null);
-    setCurrentUrl(url);
     setLogMessages([]);
+  }
+
+  const handleFileClean = async (fileContent: string) => {
+    resetState();
+    setProgressText("Cleaning file content...");
+
+    try {
+      const cleanedText = await cleanHtmlContent(fileContent);
+      setResult({ text: cleanedText, urls: ["Uploaded File"] });
+      setProgress(100);
+      setProgressText("Done!");
+       toast({
+        title: "Cleaning Completed",
+        description: `Successfully cleaned the uploaded file.`,
+      });
+      const newHistoryItem: CrawlHistoryItem = {
+        id: new Date().toISOString(),
+        url: "Uploaded File",
+        date: new Date().toLocaleString(),
+        status: "Completed",
+      };
+      setHistory((h) => [newHistoryItem, ...h]);
+
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+      setLogMessages(prev => [...prev, `Fatal Error: ${errorMessage}`]);
+      toast({
+        variant: "destructive",
+        title: "Cleaning Failed",
+        description: errorMessage,
+      });
+       const newHistoryItem: CrawlHistoryItem = {
+        id: new Date().toISOString(),
+        url: "Uploaded File",
+        date: new Date().toLocaleString(),
+        status: "Failed",
+      };
+      setHistory((h) => [newHistoryItem, ...h]);
+    } finally {
+        setIsProcessing(false);
+    }
+
+
+  };
+
+  const handleCrawl = async (url: string) => {
+    resetState();
 
     try {
         const stream = await crawlWebsite(url);
@@ -126,7 +171,7 @@ export default function Home() {
             description: `Successfully reaped ${url}.`,
             });
         } else {
-             const finalMessage = "No data returned from crawl. The website might be blocking scrapers or the sitemap could be empty.";
+             const finalMessage = "No data returned from crawl. The website might be blocking scrapers, the sitemap could be empty, or the content could not be processed.";
              setLogMessages(prev => [...prev, `Error: ${finalMessage}`]);
              throw new Error(finalMessage);
         }
@@ -148,7 +193,7 @@ export default function Home() {
         };
         setHistory((h) => [newHistoryItem, ...h]);
     } finally {
-        setIsCrawling(false);
+        setIsProcessing(false);
     }
 };
 
@@ -159,8 +204,8 @@ export default function Home() {
       <main className="flex-1 container mx-auto px-4 py-8 md:py-12">
         <div className="grid gap-12 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-8">
-            <UrlForm onCrawl={handleCrawl} isCrawling={isCrawling} />
-            {(isCrawling || result) && (
+            <CrawlSection onCrawl={handleCrawl} onFileClean={handleFileClean} isProcessing={isProcessing} />
+            {(isProcessing || result) && (
               <>
                 <ProgressTracker
                   progress={progress}
@@ -168,7 +213,7 @@ export default function Home() {
                   elapsedTime={elapsedTime}
                   crawledPages={crawledPages}
                   errors={errors}
-                  isCrawling={isCrawling}
+                  isCrawling={isProcessing}
                 />
                 <LogPanel logMessages={logMessages} />
               </>
