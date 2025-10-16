@@ -47,6 +47,11 @@ export default function ProgressTracker({
         <CardDescription>
             {isCrawling ? 'The digital fields are being harvested. Please wait.' : 'The harvest is complete. See the results below.'}
         </CardDescription>
+        {isCrawling && (
+            <p className="text-sm text-destructive">
+                Grandes blogs podem levar de 10 a 15 minutos para serem totalmente processados. A operação pode demorar um pouco para começar.
+            </p>
+        )}
       </CardHeader>
       <CardContent className="space-y-6">
         <div>
