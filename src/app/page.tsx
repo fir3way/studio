@@ -6,7 +6,7 @@ import CrawlSection from "@/components/app/crawl-section";
 import ProgressTracker from "@/components/app/progress-tracker";
 import ResultsDisplay from "@/components/app/results-display";
 import HistoryPanel from "@/components/app/history-panel";
-import { crawlWebsite, cleanHtmlContent } from "@/app/actions";
+import { crawlWebsite } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 import LogPanel from "@/components/app/log-panel";
 import TutorialSection from "@/components/app/tutorial-section";
@@ -61,49 +61,6 @@ export default function Home() {
     setResult(null);
     setLogMessages([]);
   }
-
-  const handleFileClean = async (fileContent: string) => {
-    resetState();
-    setProgressText("Cleaning file content...");
-
-    try {
-      const cleanedText = await cleanHtmlContent(fileContent);
-      setResult({ text: cleanedText, urls: ["Uploaded File"] });
-      setProgress(100);
-      setProgressText("Done!");
-       toast({
-        title: "Cleaning Completed",
-        description: `Successfully cleaned the uploaded file.`,
-      });
-      const newHistoryItem: CrawlHistoryItem = {
-        id: new Date().toISOString(),
-        url: "Uploaded File",
-        date: new Date().toLocaleString(),
-        status: "Completed",
-      };
-      setHistory((h) => [newHistoryItem, ...h]);
-
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-      setLogMessages(prev => [...prev, `Fatal Error: ${errorMessage}`]);
-      toast({
-        variant: "destructive",
-        title: "Cleaning Failed",
-        description: errorMessage,
-      });
-       const newHistoryItem: CrawlHistoryItem = {
-        id: new Date().toISOString(),
-        url: "Uploaded File",
-        date: new Date().toLocaleString(),
-        status: "Failed",
-      };
-      setHistory((h) => [newHistoryItem, ...h]);
-    } finally {
-        setIsProcessing(false);
-    }
-
-
-  };
 
   const handleCrawl = async (url: string) => {
     resetState();
@@ -205,7 +162,7 @@ export default function Home() {
       <main className="flex-1 container mx-auto px-4 py-8 md:py-12">
         <div className="grid gap-12 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-8">
-            <CrawlSection onCrawl={handleCrawl} onFileClean={handleFileClean} isProcessing={isProcessing} />
+            <CrawlSection onCrawl={handleCrawl} isProcessing={isProcessing} />
             <TutorialSection />
             {(isProcessing || result) && (
               <>
