@@ -9,6 +9,7 @@ import HistoryPanel from "@/components/app/history-panel";
 import { crawlWebsite, cleanHtmlContent } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 import LogPanel from "@/components/app/log-panel";
+import TutorialSection from "@/components/app/tutorial-section";
 
 export type CrawlResult = {
   text: string;
@@ -205,6 +206,7 @@ export default function Home() {
         <div className="grid gap-12 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-8">
             <CrawlSection onCrawl={handleCrawl} onFileClean={handleFileClean} isProcessing={isProcessing} />
+            <TutorialSection />
             {(isProcessing || result) && (
               <>
                 <ProgressTracker
