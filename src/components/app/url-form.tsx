@@ -28,7 +28,7 @@ export default function UrlForm({ onCrawl, isCrawling }: UrlFormProps) {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      url: "https://moreplatesmoredates.com/post-sitemap.xml",
+      url: "",
     },
   });
 
