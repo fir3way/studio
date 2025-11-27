@@ -14,7 +14,7 @@ export default function LogPanel({ logMessages }: LogPanelProps) {
             <Terminal className="h-5 w-5 text-primary"/>
             <CardTitle className="font-headline">Live Log</CardTitle>
         </div>
-        <CardDescription>Real-time events from the reaping process.</CardDescription>
+        <CardDescription>Real-time events from the scraping process.</CardDescription>
       </CardHeader>
       <CardContent>
         <ScrollArea className="h-64 w-full rounded-md border bg-muted/30">
@@ -25,7 +25,7 @@ export default function LogPanel({ logMessages }: LogPanelProps) {
                 <span>{msg}</span>
               </div>
             ))}
-             {logMessages.length === 0 && <p className="text-muted-foreground">Waiting for crawl to start...</p>}
+             {logMessages.length === 0 && <p className="text-muted-foreground">Waiting for scrape to start...</p>}
           </div>
         </ScrollArea>
       </CardContent>

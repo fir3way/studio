@@ -17,7 +17,7 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "reaped-content.txt";
+    link.download = "scraped-content.txt";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -31,8 +31,8 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
             <div className="flex items-center gap-3">
                 <FileText className="h-6 w-6 text-primary"/>
                 <div>
-                    <CardTitle className="font-headline">Conteúdo Extraído</CardTitle>
-                    <CardDescription>O texto refinado do site colhido.</CardDescription>
+                    <CardTitle className="font-headline">Extracted Content</CardTitle>
+                    <CardDescription>The refined text from the scraped website.</CardDescription>
                 </div>
             </div>
             <Button onClick={handleDownload} className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground shadow-md transition-all hover:shadow-lg focus:ring-2 focus:ring-offset-2 focus:ring-primary/50">
@@ -43,7 +43,7 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
       </CardHeader>
       <CardContent className="grid gap-6">
         <div>
-            <h3 className="text-md font-semibold mb-2 font-headline">Texto Colhido</h3>
+            <h3 className="text-md font-semibold mb-2 font-headline">Scraped Text</h3>
             <Textarea
                 readOnly
                 value={result.text}
@@ -55,7 +55,7 @@ export default function ResultsDisplay({ result }: ResultsDisplayProps) {
             <div>
                 <h3 className="text-md font-semibold mb-2 font-headline flex items-center gap-2">
                     <LinkIcon className="h-4 w-4" />
-                    URLs Encontradas
+                    Found URLs
                 </h3>
                 <ScrollArea className="h-40 w-full rounded-md border p-2">
                     <div className="space-y-2">

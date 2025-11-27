@@ -12,9 +12,9 @@ export default function CrawlSection({ onCrawl, isProcessing }: CrawlSectionProp
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-headline">Start Reaping</CardTitle>
+        <CardTitle className="font-headline">Start Scraping</CardTitle>
         <CardDescription>
-          Enter a website URL or a sitemap.xml to begin the crawling and extraction process.
+          Enter a website URL or a sitemap.xml to begin the scraping and extraction process.
         </CardDescription>
       </CardHeader>
       <CardContent>

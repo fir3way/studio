@@ -43,13 +43,13 @@ export default function ProgressTracker({
   return (
     <Card className="animate-in fade-in-50 duration-500">
       <CardHeader>
-        <CardTitle className="font-headline">{isCrawling ? 'Reaping in Progress...' : 'Reaping Complete'}</CardTitle>
+        <CardTitle className="font-headline">{isCrawling ? 'Scraping in Progress...' : 'Scraping Complete'}</CardTitle>
         <CardDescription>
-            {isCrawling ? 'The digital fields are being harvested. Please wait.' : 'The harvest is complete. See the results below.'}
+            {isCrawling ? 'The website is being harvested. Please wait.' : 'The harvest is complete. See the results below.'}
         </CardDescription>
         {isCrawling && (
             <p className="text-sm text-destructive">
-                Grandes blogs podem levar de 10 a 15 minutos para serem totalmente processados. A operação pode demorar um pouco para começar.
+                Large blogs can take 10-15 minutes to fully process. The operation may take some time to start.
             </p>
         )}
       </CardHeader>
@@ -73,7 +73,7 @@ export default function ProgressTracker({
 
         {errors.length > 0 && (
           <div>
-            <h3 className="text-md font-semibold mb-2 font-headline">Crawling Issues</h3>
+            <h3 className="text-md font-semibold mb-2 font-headline">Scraping Issues</h3>
             <ScrollArea className="h-40 w-full rounded-md border p-2">
                 <div className="space-y-2">
                     {errors.map((error, index) => (

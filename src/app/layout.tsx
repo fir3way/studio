@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 
 export const metadata: Metadata = {
-  title: 'Web Reaper',
+  title: 'Web Scraper 4.0',
   description: 'Crawl and extract text from any website.',
 };
 

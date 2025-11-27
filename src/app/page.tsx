@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import AppHeader from "@/components/app/header";
 import CrawlSection from "@/components/app/crawl-section";
 import ProgressTracker from "@/components/app/progress-tracker";
 import ResultsDisplay from "@/components/app/results-display";
 import HistoryPanel from "@/components/app/history-panel";
-import { crawlWebsite } from "@/app/actions";
+import { crawlWebsite, cleanHtmlContent } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 import LogPanel from "@/components/app/log-panel";
 import TutorialSection from "@/components/app/tutorial-section";
@@ -87,8 +87,8 @@ export default function Home() {
                         setLogMessages(prev => [...prev, progressData.message]);
                     } else if(progressData.type === 'progress') {
                         setProgress(progressData.percentage);
-                        setProgressText(progressData.text);
-                        if (progressData.text.startsWith("Crawling:")) {
+setProgressText(progressData.text);
+                        if (progressData.text.startsWith("Crawling:") || progressData.text.startsWith("Scraping:")) {
                             setCrawledPages(prev => prev + 1);
                         }
                     } else if (progressData.type === 'result') {
@@ -125,11 +125,11 @@ export default function Home() {
             };
             setHistory((h) => [newHistoryItem, ...h]);
             toast({
-            title: "Crawl Completed",
-            description: `Successfully reaped ${url}.`,
+            title: "Scrape Completed",
+            description: `Successfully scraped ${url}.`,
             });
         } else {
-             const finalMessage = "No data returned from crawl. The website might be blocking scrapers, the sitemap could be empty, or the content could not be processed.";
+             const finalMessage = "No data returned from scrape. The website might be blocking scrapers, the sitemap could be empty, or the content could not be processed.";
              setLogMessages(prev => [...prev, `Error: ${finalMessage}`]);
              throw new Error(finalMessage);
         }
@@ -140,7 +140,7 @@ export default function Home() {
         setLogMessages(prev => [...prev, `Fatal Error: ${errorMessage}`]);
         toast({
             variant: "destructive",
-            title: "Crawl Failed",
+            title: "Scrape Failed",
             description: errorMessage,
         });
         const newHistoryItem: CrawlHistoryItem = {

@@ -188,7 +188,7 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
       };
 
       try {
-        pushEvent({ type: 'log', message: `Starting crawl for: ${url}` });
+        pushEvent({ type: 'log', message: `Starting scrape for: ${url}` });
         const validatedUrl = crawlSchema.parse({ url });
 
         if (validatedUrl.url.endsWith('.xml')) {
@@ -215,13 +215,13 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
 
           let aggregatedContent = "";
           
-          pushEvent({ type: 'progress', text: `Found ${urlsToCrawl.length} URLs. Starting crawl...`, percentage: 5 });
+          pushEvent({ type: 'progress', text: `Found ${urlsToCrawl.length} URLs. Starting scrape...`, percentage: 5 });
           pushEvent({ type: 'log', message: `Found ${urlsToCrawl.length} URLs to process.` });
 
           for (let i = 0; i < urlsToCrawl.length; i++) {
             const pageUrl = urlsToCrawl[i];
             const percentage = 5 + Math.round(((i + 1) / urlsToCrawl.length) * 90);
-            pushEvent({ type: 'progress', text: `Crawling: ${pageUrl}`, percentage });
+            pushEvent({ type: 'progress', text: `Scraping: ${pageUrl}`, percentage });
             pushEvent({ type: 'log', message: `[${i + 1}/${urlsToCrawl.length}] Processing: ${pageUrl}` });
             
             const pageContent = await fetchPageContent(pageUrl);
@@ -250,10 +250,10 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
 
           pushEvent({ type: 'result', data: { text: aggregatedContent.trim(), urls: urlsToCrawl } });
           pushEvent({ type: 'progress', text: "Done!", percentage: 100 });
-          pushEvent({ type: 'log', message: 'Crawl completed successfully.' });
+          pushEvent({ type: 'log', message: 'Scrape completed successfully.' });
 
         } else {
-            pushEvent({ type: 'progress', text: `Crawling: ${validatedUrl.url}`, percentage: 10 });
+            pushEvent({ type: 'progress', text: `Scraping: ${validatedUrl.url}`, percentage: 10 });
             pushEvent({ type: 'log', message: `Processing single URL: ${validatedUrl.url}` });
             const rawText = await fetchPageContent(validatedUrl.url);
 
@@ -269,11 +269,11 @@ export async function crawlWebsite(url: string): Promise<ReadableStream<Uint8Arr
 
             pushEvent({ type: 'result', data: { text: cleanedText, urls: [validatedUrl.url] } });
             pushEvent({ type: 'progress', text: "Done!", percentage: 100 });
-            pushEvent({ type: 'log', message: 'Crawl completed successfully.' });
+            pushEvent({ type: 'log', message: 'Scrape completed successfully.' });
         }
 
       } catch (error) {
-        const errorMessage = error instanceof z.ZodError ? error.errors[0].message : (error instanceof Error ? error.message : "Failed to reap the website. The server encountered an issue.");
+        const errorMessage = error instanceof z.ZodError ? error.errors[0].message : (error instanceof Error ? error.message : "Failed to scrape the website. The server encountered an issue.");
         pushEvent({ type: 'error', error: errorMessage });
       } finally {
         controller.close();

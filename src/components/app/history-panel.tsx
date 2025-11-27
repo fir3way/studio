@@ -14,9 +14,9 @@ export default function HistoryPanel({ history }: HistoryPanelProps) {
       <CardHeader>
         <div className="flex items-center gap-2">
             <History className="h-5 w-5 text-primary"/>
-            <CardTitle className="font-headline">Crawl History</CardTitle>
+            <CardTitle className="font-headline">Scrape History</CardTitle>
         </div>
-        <CardDescription>A log of your previous reaping sessions.</CardDescription>
+        <CardDescription>A log of your previous scraping sessions.</CardDescription>
       </CardHeader>
       <CardContent>
         {history.length > 0 ? (
@@ -40,7 +40,7 @@ export default function HistoryPanel({ history }: HistoryPanelProps) {
           <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg h-64">
             <History className="h-10 w-10 text-muted-foreground mb-4"/>
             <p className="font-semibold">No History Yet</p>
-            <p className="text-sm text-muted-foreground">Start reaping a website to see your history here.</p>
+            <p className="text-sm text-muted-foreground">Start scraping a website to see your history here.</p>
           </div>
         )}
       </CardContent>

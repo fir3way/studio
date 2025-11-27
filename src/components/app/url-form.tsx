@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Swords } from "lucide-react";
 
 const formSchema = z.object({
-  url: z.string().url({ message: "Please provide a valid https:// URL to reap." }).min(1, "URL cannot be empty."),
+  url: z.string().url({ message: "Please provide a valid https:// URL to scrape." }).min(1, "URL cannot be empty."),
 });
 
 type UrlFormProps = {
@@ -56,12 +56,12 @@ export default function UrlForm({ onCrawl, isCrawling }: UrlFormProps) {
           {isCrawling ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Reaping...
+              Scraping...
             </>
           ) : (
             <>
               <Swords className="mr-2 h-4 w-4" />
-              Reap Website
+              Scrape Website
             </>
           )}
         </Button>
