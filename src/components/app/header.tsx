@@ -1,4 +1,4 @@
-import { ScanLine, LogOut } from "lucide-react";
+import { ScanLine, LogOut, LogIn } from "lucide-react";
 import { useAuth, useUser } from "@/firebase";
 import { Button } from "@/components/ui/button";
 
@@ -10,6 +10,12 @@ export default function AppHeader() {
     auth.signOut();
   };
 
+  const handleSignIn = () => {
+    // This function will be handled by a dialog in the parent component
+    // For now, we can leave it empty or log a message.
+    console.log("Sign in clicked, parent should open a dialog.");
+  }
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center justify-between">
@@ -19,15 +25,19 @@ export default function AppHeader() {
             Web Scraper 4.0
           </h1>
         </div>
-        {user && (
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-muted-foreground hidden sm:block">{user.email}</span>
-            <Button variant="ghost" size="sm" onClick={handleSignOut}>
-              <LogOut className="mr-2 h-4 w-4" />
-              Sign Out
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-4">
+            {user ? (
+            <>
+                <span className="text-sm text-muted-foreground hidden sm:block">{user.email}</span>
+                <Button variant="ghost" size="sm" onClick={handleSignOut}>
+                <LogOut className="mr-2 h-4 w-4" />
+                Sign Out
+                </Button>
+            </>
+            ) : (
+                <span className="text-sm text-muted-foreground">Please sign in to scrape.</span>
+            )}
+        </div>
       </div>
     </header>
   );
