@@ -2,19 +2,17 @@ import { ScanLine, LogOut, LogIn } from "lucide-react";
 import { useAuth, useUser } from "@/firebase";
 import { Button } from "@/components/ui/button";
 
-export default function AppHeader() {
+type AppHeaderProps = {
+    onSignInClick: () => void;
+}
+
+export default function AppHeader({ onSignInClick }: AppHeaderProps) {
   const auth = useAuth();
   const { user } = useUser();
 
   const handleSignOut = () => {
     auth.signOut();
   };
-
-  const handleSignIn = () => {
-    // This function will be handled by a dialog in the parent component
-    // For now, we can leave it empty or log a message.
-    console.log("Sign in clicked, parent should open a dialog.");
-  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -35,7 +33,10 @@ export default function AppHeader() {
                 </Button>
             </>
             ) : (
-                <span className="text-sm text-muted-foreground">Please sign in to scrape.</span>
+                <Button variant="ghost" size="sm" onClick={onSignInClick}>
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Sign In
+                </Button>
             )}
         </div>
       </div>

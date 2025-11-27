@@ -190,7 +190,7 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
-      <AppHeader />
+      <AppHeader onSignInClick={() => setIsAuthDialogOpen(true)} />
       <main className="flex-1 container mx-auto px-4 py-8 md:py-12">
         <div className="grid gap-12 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-8">
