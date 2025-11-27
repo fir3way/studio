@@ -1,0 +1,170 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model. All user-generated
+ * data is stored within a private document tree unique to each user, accessible only by them.
+ * This ensures strong data isolation and privacy.
+ *
+ * Data Structure: Data is organized hierarchically under the `/users/{userId}` path. Each
+ * user has their own root document and subsequent subcollections for their specific data, such as
+ * website crawls (`/websiteCrawls`) and the pages from those crawls (`/crawledPages`).
+ *
+ * Key Security Decisions:
+ * - Default Deny: All operations are denied by default. Access must be explicitly granted.
+ * - User Privacy: Listing all user documents from the root `/users` collection is strictly forbidden
+ *   to prevent enumeration of the user base.
+ * - Path-Based Security: Authorization is derived directly from the document path. A user with UID
+ *   'abc' can only access documents under `/users/abc`. This avoids complex and slow cross-document
+ *   reads (`get()`) in rules.
+ * - Self-Service Account Creation: A newly authenticated user is permitted to create their own
+ *   user document in `/users/{userId}` where the document ID matches their UID.
+ *
+ * Denormalization for Authorization: The strict hierarchical structure based on user ID (`userId`)
+ * means authorization can be determined solely from the document path. No denormalization of ownership
+ * data is necessary, leading to simpler and more performant rules.
+ *
+ * Structural Segregation: Each user's data is naturally segregated into its own document tree.
+ * This is a highly secure and scalable pattern that prevents data leakage between users and simplifies
+ * list queries, as a user can only query within their own data scope.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    //-------------------------------------------------------------------------
+    // Helper Functions
+    //-------------------------------------------------------------------------
+
+    /**
+     * Verifies that the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Verifies that the requesting user's UID matches the specified userId.
+     * This is the foundation of the user-ownership model.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Verifies ownership for an existing document. Used for update and delete
+     * operations to prevent acting on non-existent data.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates required fields for creating a new UserAccount document.
+     * Enforces that the document's internal `id` field matches the user's auth UID.
+     */
+    function hasValidUserAccountDataForCreate(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Validates fields for updating a UserAccount document.
+     * Enforces that the user's `id` is immutable and cannot be changed after creation.
+     */
+    function hasValidUserAccountDataForUpdate() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates required fields for creating a new WebsiteCrawl document.
+     * Enforces that the crawl's `userAccountId` points back to the correct user path.
+     */
+    function hasValidWebsiteCrawlDataForCreate(userId) {
+      return request.resource.data.userAccountId == userId;
+    }
+
+    /**
+     * Validates fields for updating a WebsiteCrawl document.
+     * Enforces that the `userAccountId` is immutable.
+     */
+    function hasValidWebsiteCrawlDataForUpdate() {
+      return request.resource.data.userAccountId == resource.data.userAccountId;
+    }
+
+    /**
+     * Validates required fields for creating a new CrawledPage document.
+     * Enforces that the page's `websiteCrawlId` points back to the correct parent crawl path.
+     */
+    function hasValidCrawledPageDataForCreate(websiteCrawlId) {
+      return request.resource.data.websiteCrawlId == websiteCrawlId;
+    }
+
+    /**
+     * Validates fields for updating a CrawledPage document.
+     * Enforces that the `websiteCrawlId` is immutable.
+     */
+    function hasValidCrawledPageDataForUpdate() {
+      return request.resource.data.websiteCrawlId == resource.data.websiteCrawlId;
+    }
+
+
+    //-------------------------------------------------------------------------
+    // Collection Rules: /users
+    //-------------------------------------------------------------------------
+
+    /**
+     * @description Manages user account documents. A user can create their own account document
+     *   and subsequently manage it, but cannot access or even list other users.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user with UID 'user123' creating their own document at `/users/user123`.
+     * @deny (list) Any user attempting to list all documents in the `/users` collection.
+     * @deny (get) User 'user123' attempting to read the document at `/users/user456`.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; // CRITICAL: Prevents listing all users in the application.
+      allow create: if isOwner(userId) && hasValidUserAccountDataForCreate(userId);
+      allow update: if isExistingOwner(userId) && hasValidUserAccountDataForUpdate();
+      allow delete: if isExistingOwner(userId);
+
+      //-----------------------------------------------------------------------
+      // Subcollection Rules: /websiteCrawls
+      //-----------------------------------------------------------------------
+
+      /**
+       * @description Manages website crawl records owned by a specific user. All operations
+       *   are restricted to the user identified by `{userId}` in the path.
+       * @path /users/{userId}/websiteCrawls/{websiteCrawlId}
+       * @allow (create) User 'user123' creating a new crawl record at `/users/user123/websiteCrawls/crawl-abc`.
+       * @allow (list) User 'user123' listing all their crawl records from `/users/user123/websiteCrawls`.
+       * @deny (update) User 'user456' attempting to modify a crawl at `/users/user123/websiteCrawls/crawl-abc`.
+       * @principle Enforces document ownership for all CRUD and list operations within a user's data tree.
+       */
+      match /websiteCrawls/{websiteCrawlId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidWebsiteCrawlDataForCreate(userId);
+        allow update: if isExistingOwner(userId) && hasValidWebsiteCrawlDataForUpdate();
+        allow delete: if isExistingOwner(userId);
+
+        //---------------------------------------------------------------------
+        // Subcollection Rules: /crawledPages
+        //---------------------------------------------------------------------
+
+        /**
+         * @description Manages individual page data for a specific website crawl. Access is
+         *   inherited from the parent user, ensuring only the data owner can manage these records.
+         * @path /users/{userId}/websiteCrawls/{websiteCrawlId}/crawledPages/{crawledPageId}
+         * @allow (get) User 'user123' reading a page record at `/users/user123/websiteCrawls/crawl-abc/crawledPages/page-xyz`.
+         * @deny (create) User 'user456' attempting to add a page record to a crawl owned by 'user123'.
+         * @principle Secures nested subcollections by consistently applying the path-based ownership model.
+         */
+        match /crawledPages/{crawledPageId} {
+          allow get: if isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isOwner(userId) && hasValidCrawledPageDataForCreate(websiteCrawlId);
+          allow update: if isExistingOwner(userId) && hasValidCrawledPageDataForUpdate();
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+    }
+  }
+}

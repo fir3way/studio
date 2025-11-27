@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "UserAccount": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserAccount",
+      "type": "object",
+      "description": "Stores user account information for authentication and authorization.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user account."
+        },
+        "username": {
+          "type": "string",
+          "description": "User's unique username for login.",
+          "format": "string"
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address for account recovery and communication.",
+          "format": "email"
+        },
+        "registrationDate": {
+          "type": "string",
+          "description": "Date and time when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email",
+        "registrationDate"
+      ]
+    },
+    "WebsiteCrawl": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WebsiteCrawl",
+      "type": "object",
+      "description": "Stores information about each website crawl performed by the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the website crawl."
+        },
+        "userAccountId": {
+          "type": "string",
+          "description": "Reference to UserAccount. (Relationship: UserAccount 1:N WebsiteCrawl)"
+        },
+        "url": {
+          "type": "string",
+          "description": "The URL of the website that was crawled.",
+          "format": "uri"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Date and time when the crawl started.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Date and time when the crawl finished.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the crawl (e.g., 'running', 'completed', 'failed')."
+        },
+        "pagesCrawled": {
+          "type": "number",
+          "description": "The number of pages crawled during the crawl."
+        },
+        "output": {
+          "type": "string",
+          "description": "The URL for the output file",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "userAccountId",
+        "url",
+        "startTime",
+        "endTime",
+        "status",
+        "pagesCrawled"
+      ]
+    },
+    "CrawledPage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CrawledPage",
+      "type": "object",
+      "description": "Stores information about individual pages crawled during a website crawl.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the crawled page."
+        },
+        "websiteCrawlId": {
+          "type": "string",
+          "description": "Reference to WebsiteCrawl. (Relationship: WebsiteCrawl 1:N CrawledPage)"
+        },
+        "url": {
+          "type": "string",
+          "description": "URL of the crawled page.",
+          "format": "uri"
+        },
+        "statusCode": {
+          "type": "number",
+          "description": "HTTP status code returned when crawling the page."
+        },
+        "content": {
+          "type": "string",
+          "description": "Extracted text content from the crawled page."
+        },
+        "crawlTime": {
+          "type": "string",
+          "description": "Date and time when the page was crawled.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "websiteCrawlId",
+        "url",
+        "statusCode",
+        "content",
+        "crawlTime"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserAccount",
+          "schema": {
+            "$ref": "#/backend/entities/UserAccount"
+          },
+          "description": "Stores user account information.  User owns all data under this node.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user account."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/websiteCrawls/{websiteCrawlId}",
+        "definition": {
+          "entityName": "WebsiteCrawl",
+          "schema": {
+            "$ref": "#/backend/entities/WebsiteCrawl"
+          },
+          "description": "Stores information about website crawls performed by a user. Located under the user's node. The user id owns all data under this path.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user account."
+            },
+            {
+              "name": "websiteCrawlId",
+              "description": "The unique identifier for the website crawl."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/websiteCrawls/{websiteCrawlId}/crawledPages/{crawledPageId}",
+        "definition": {
+          "entityName": "CrawledPage",
+          "schema": {
+            "$ref": "#/backend/entities/CrawledPage"
+          },
+          "description": "Stores information about individual pages crawled during a website crawl. The user id owns all data under this path.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user account."
+            },
+            {
+              "name": "websiteCrawlId",
+              "description": "The unique identifier for the website crawl."
+            },
+            {
+              "name": "crawledPageId",
+              "description": "The unique identifier for the crawled page."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore data structure is designed to support the 'Web Reaper' application, focusing on secure user authentication and efficient website crawling. The structure emphasizes Authorization Independence and supports the required QAPs through structural segregation and path-based ownership. It avoids hierarchical authorization dependencies, promoting easier debugging and atomic operations.\n\nUser accounts are stored in the `/users/{userId}` collection, with each user having their own dedicated space for data. Website crawls and crawled pages are organized under each user's account using hierarchical paths (`/users/{userId}/websiteCrawls/{websiteCrawlId}` and `/users/{userId}/websiteCrawls/{websiteCrawlId}/crawledPages/{crawledPageId}`). This structure facilitates clear ownership and straightforward security rules. Importantly, this structure does not require denormalization as authorization is based entirely on path ownership; a user can only access data within their own `users/{userId}` path.  No `get()` calls are required in security rules. It supports the required QAPs by segregating user data and enforcing ownership via path.\n\nThe structure is designed to be horizontally scalable, each user's data is independent, allowing the application to easily scale to a large number of users without performance bottlenecks. The explicit modeling and radical consistency simplifies understanding and maintenance of the database.\n\n"
+  }
+}
