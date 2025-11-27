@@ -1,15 +1,18 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from 'next/navigation';
 import AppHeader from "@/components/app/header";
 import CrawlSection from "@/components/app/crawl-section";
 import ProgressTracker from "@/components/app/progress-tracker";
 import ResultsDisplay from "@/components/app/results-display";
 import HistoryPanel from "@/components/app/history-panel";
-import { crawlWebsite, cleanHtmlContent } from "@/app/actions";
+import { crawlWebsite } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 import LogPanel from "@/components/app/log-panel";
 import TutorialSection from "@/components/app/tutorial-section";
+import { useUser } from "@/firebase";
+import { Loader2 } from "lucide-react";
 
 export type CrawlResult = {
   text: string;
@@ -40,6 +43,15 @@ export default function Home() {
   const [result, setResult] = useState<CrawlResult | null>(null);
   const [history, setHistory] = useState<CrawlHistoryItem[]>([]);
   const [logMessages, setLogMessages] = useState<string[]>([]);
+  
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [user, isUserLoading, router]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -87,7 +99,7 @@ export default function Home() {
                         setLogMessages(prev => [...prev, progressData.message]);
                     } else if(progressData.type === 'progress') {
                         setProgress(progressData.percentage);
-setProgressText(progressData.text);
+                        setProgressText(progressData.text);
                         if (progressData.text.startsWith("Crawling:") || progressData.text.startsWith("Scraping:")) {
                             setCrawledPages(prev => prev + 1);
                         }
@@ -155,6 +167,14 @@ setProgressText(progressData.text);
     }
 };
 
+  if (isUserLoading || !user) {
+    return (
+      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background">
+        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        <p className="mt-4 text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
